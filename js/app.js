@@ -6,13 +6,11 @@
   const authScreen = document.getElementById('authScreen');
   const appEl = document.querySelector('.app');
   const authForm = document.getElementById('authForm');
-  const authFormTitle = document.getElementById('authFormTitle');
   const authFormError = document.getElementById('authFormError');
   const authEmailInput = document.getElementById('authEmail');
   const authPasswordInput = document.getElementById('authPassword');
   const authSubmitBtn = document.getElementById('authSubmitBtn');
-  const authSwitchText = document.getElementById('authSwitchText');
-  const authSwitchBtn = document.getElementById('authSwitchBtn');
+  const authWhatsappBtn = document.getElementById('authWhatsappBtn');
 
   const projectListEl = document.getElementById('projectList');
   const tagListEl = document.getElementById('tagList');
@@ -3016,7 +3014,6 @@
   // Autenticação: login/cadastro, logout, e boot da sessão
   // ---------------------------------------------------------------------
 
-  let authMode = 'signin';
   let hasSubscribed = false;
 
   function ensureSubscribed() {
@@ -3049,23 +3046,6 @@
     appEl.hidden = true;
     authForm.reset();
     resetPwToggle(authPasswordInput);
-  }
-
-  function setAuthMode(mode) {
-    authMode = mode;
-    authFormError.hidden = true;
-    authFormError.classList.remove('info');
-    if (mode === 'signup') {
-      authFormTitle.textContent = 'Criar conta';
-      authSubmitBtn.textContent = 'Criar conta';
-      authSwitchText.textContent = 'Já tem uma conta?';
-      authSwitchBtn.textContent = 'Entrar';
-    } else {
-      authFormTitle.textContent = 'Bem-vindo(a) de volta!';
-      authSubmitBtn.textContent = 'Entrar';
-      authSwitchText.textContent = 'Não tem uma conta?';
-      authSwitchBtn.textContent = 'Criar conta';
-    }
   }
 
   function translateAuthError(message) {
@@ -3147,8 +3127,8 @@
     }
   }
 
-  authSwitchBtn.addEventListener('click', () => {
-    setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
+  authWhatsappBtn.addEventListener('click', () => {
+    window.open(utils.buildWhatsAppUrl('5564992406919', 'Olá! Gostaria de solicitar acesso ao TODOLIST INTELIGENTE.'), '_blank');
   });
 
   authForm.addEventListener('submit', async (e) => {
@@ -3160,17 +3140,9 @@
     const password = authPasswordInput.value;
 
     try {
-      if (authMode === 'signup') {
-        const { error } = await auth.signUp(email, password);
-        if (error) throw error;
-        authFormError.classList.add('info');
-        authFormError.textContent = 'Conta criada! Verifique seu e-mail para confirmar antes de entrar.';
-        authFormError.hidden = false;
-      } else {
-        const { error } = await auth.signIn(email, password);
-        if (error) throw error;
-        // onAuthStateChange cuida da transição para o app.
-      }
+      const { error } = await auth.signIn(email, password);
+      if (error) throw error;
+      // onAuthStateChange cuida da transição para o app.
     } catch (err) {
       authFormError.classList.remove('info');
       authFormError.textContent = translateAuthError(err.message);
