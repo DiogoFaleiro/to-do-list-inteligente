@@ -605,6 +605,57 @@ button {
   margin: 20px 0 0;
 }
 
+/* Password show/hide toggle — wrapper + button */
+.pw-wrap {
+  position: relative;
+}
+
+/* (0,3,1) > .auth-form input[type='password'] (0,2,1) — vitória real, independente de ordem */
+.auth-form .pw-wrap input[type] {
+  font: inherit;
+  padding: 10px 40px 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* (0,3,1) > .modal input[type='text'] (0,2,1) — vitória real, independente de ordem */
+.modal .pw-wrap input[type] {
+  font: inherit;
+  padding: 8px 40px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+}
+
+.pw-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+.pw-toggle:hover {
+  color: var(--primary);
+}
+
+.pw-toggle:focus-visible {
+  color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /* Painel visual/decorativo ao lado do formulário de login */
 .auth-panel-visual {
   position: relative;
