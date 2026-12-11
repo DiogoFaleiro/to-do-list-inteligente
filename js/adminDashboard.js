@@ -292,6 +292,7 @@
   let creationBlocked = false;
   let refreshingDashboard = false;
   let refreshReason;
+  let usersStatusTimer;
 
   const invalidEmail = 'Informe um e-mail válido.';
   const emailFormat = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
@@ -344,20 +345,26 @@
     newUserBtn.setAttribute('aria-disabled', String(creationBlocked || refreshingDashboard));
   }
 
+  function showUsersStatus(message, duration) {
+    clearTimeout(usersStatusTimer);
+    usersStatus.textContent = message;
+    if (duration) {
+      usersStatusTimer = setTimeout(() => { usersStatus.textContent = ''; }, duration);
+    }
+  }
+
   function offerDashboardRefresh(reason) {
     refreshReason = reason;
     refreshBtn.hidden = false;
   }
 
-  async function refreshAdminOverview() {
+  async function refreshAdminOverview(afterCreation = false) {
     if (refreshingDashboard) return;
     refreshingDashboard = true;
     const reason = refreshReason;
     refreshBtn.setAttribute('aria-disabled', 'true');
     updateNewUserButton();
-    usersStatus.textContent = reason === 'created'
-      ? 'Usuário criado. Atualizando o painel…'
-      : 'Atualizando o painel…';
+    if (!afterCreation) showUsersStatus('Atualizando o painel…');
 
     const results = await Promise.allSettled([
       api.fetchAdminUserList().then(renderUsers),
@@ -365,15 +372,17 @@
     ]);
 
     if (results.every((result) => result.status === 'fulfilled')) {
-      usersStatus.textContent = reason === 'created'
-        ? 'Usuário criado. Painel atualizado.'
-        : 'Painel atualizado. Confira a lista antes de tentar novamente.';
+      if (!afterCreation) {
+        showUsersStatus(reason === 'created'
+          ? 'Painel atualizado.'
+          : 'Painel atualizado. Confira a lista antes de tentar novamente.');
+      }
       if (document.activeElement === refreshBtn) newUserBtn.focus();
       refreshBtn.hidden = true;
     } else {
-      usersStatus.textContent = reason === 'created'
+      showUsersStatus(reason === 'created'
         ? 'Usuário criado. Não foi possível atualizar todo o painel.'
-        : 'Não foi possível atualizar todo o painel. Confira a lista antes de tentar novamente.';
+        : 'Não foi possível atualizar todo o painel. Confira a lista antes de tentar novamente.');
       offerDashboardRefresh(reason);
     }
 
@@ -400,11 +409,11 @@
       createError.textContent = status === 401
         ? 'Sua sessão expirou. Volte ao app e entre novamente.'
         : 'Apenas administradores podem criar contas.';
-      usersStatus.textContent = createError.textContent;
+      showUsersStatus(createError.textContent);
       createCancel.focus();
     } else {
       createError.textContent = 'Não foi possível confirmar a criação. Confira a lista antes de tentar novamente.';
-      usersStatus.textContent = createError.textContent;
+      showUsersStatus(createError.textContent);
       offerDashboardRefresh('uncertain');
     }
   }
@@ -423,7 +432,7 @@
   passwordToggle.addEventListener('click', () => setPasswordVisibility(createPassword.type === 'password'));
   createEmail.addEventListener('input', () => setFieldError(createEmail, createEmailError));
   createPassword.addEventListener('input', () => setFieldError(createPassword, createPasswordError));
-  refreshBtn.addEventListener('click', refreshAdminOverview);
+  refreshBtn.addEventListener('click', () => refreshAdminOverview());
 
   createForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -456,7 +465,9 @@
         typeof result.data.email === 'string' && result.data.email.toLowerCase() === email.toLowerCase()) {
       closeCreateDialog();
       refreshReason = 'created';
-      await refreshAdminOverview();
+      refreshBtn.hidden = true;
+      showUsersStatus('Usuário criado com sucesso!', 5000);
+      await refreshAdminOverview(true);
     } else {
       showCreateFailure(result.status, result.message);
     }
