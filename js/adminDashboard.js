@@ -8,6 +8,20 @@
   const usersTbody = document.getElementById('adminUsersTbody');
   const logoutBtn = document.getElementById('adminLogoutBtn');
   const weekdayCanvas = document.getElementById('adminWeekdayChart');
+  const newUserBtn = document.getElementById('adminNewUserBtn');
+  const usersStatus = document.getElementById('adminUsersStatus');
+  const refreshBtn = document.getElementById('adminUsersRefreshBtn');
+  const createDialog = document.getElementById('adminCreateUserDialog');
+  const createForm = document.getElementById('adminCreateUserForm');
+  const createEmail = document.getElementById('adminCreateEmail');
+  const createEmailError = document.getElementById('adminCreateEmailError');
+  const createPassword = document.getElementById('adminCreatePassword');
+  const createPasswordError = document.getElementById('adminCreatePasswordError');
+  const passwordToggle = document.getElementById('adminCreatePasswordToggle');
+  const createError = document.getElementById('adminCreateUserError');
+  const createStatus = document.getElementById('adminCreateUserStatus');
+  const createCancel = document.getElementById('adminCreateUserCancel');
+  const createSubmit = document.getElementById('adminCreateUserSubmit');
   const userDetailSection = document.getElementById('adminUserDetail');
   const userDetailTitle = document.getElementById('adminUserDetailTitle');
   const userDetailBody = document.getElementById('adminUserDetailBody');
@@ -101,30 +115,32 @@
   // Preenchido em boot() — usado pelo click delegado na tabela pra achar o
   // usuário clicado sem precisar buscar de novo (o email/nome já veio junto
   // de admin_user_list).
-  let usersById = {};
+  const usersById = new Map();
 
   function renderUsers(users) {
-    usersById = {};
+    usersById.clear();
     users.forEach((u) => {
-      usersById[u.id] = u;
+      usersById.set(u.id, u);
     });
     if (!users.length) {
       usersTbody.innerHTML = `<tr><td colspan="6">Nenhum usuário cadastrado ainda.</td></tr>`;
       return;
     }
-    usersTbody.innerHTML = users
-      .map(
-        (u) => `
-      <tr data-user-id="${u.id}" class="admin-table-row-clickable">
+    const rows = users.map((u) => {
+      const row = document.createElement('tr');
+      row.dataset.userId = u.id;
+      row.className = 'admin-table-row-clickable';
+      row.innerHTML = `
         <td>${escapeHtml(u.email)}</td>
         <td>${formatDateBR(u.created_at)}</td>
         <td>${escapeHtml(u.total_projects)}</td>
         <td>${escapeHtml(u.active_tasks)}</td>
         <td>${escapeHtml(u.done_tasks)}</td>
         <td>${u.is_admin ? '<span class="badge">Admin</span>' : ''}</td>
-      </tr>`
-      )
-      .join('');
+      `;
+      return row;
+    });
+    usersTbody.replaceChildren(...rows);
   }
 
   // Handle das instâncias de Chart do drill-down de usuário (ver
@@ -237,7 +253,7 @@
   usersTbody.addEventListener('click', (e) => {
     const row = e.target.closest('[data-user-id]');
     if (!row) return;
-    const user = usersById[row.dataset.userId];
+    const user = usersById.get(row.dataset.userId);
     if (user) openUserDetail(user);
   });
 
@@ -269,6 +285,180 @@
         { weekData, monthData, projectData },
         { force: true }
       );
+    }
+  });
+
+  let creatingUser = false;
+  let creationBlocked = false;
+  let refreshingDashboard = false;
+  let refreshReason;
+
+  const invalidEmail = 'Informe um e-mail válido.';
+  const emailFormat = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+  const shortPassword = 'A senha deve ter pelo menos 8 caracteres.';
+  const emailErrors = new Set([invalidEmail, 'Esse e-mail é reservado.']);
+  const passwordErrors = new Set([
+    shortPassword,
+    'A senha não atende aos requisitos de segurança. Escolha outra senha.'
+  ]);
+
+  function setPasswordVisibility(visible) {
+    createPassword.type = visible ? 'text' : 'password';
+    passwordToggle.setAttribute('aria-label', visible ? 'Ocultar senha' : 'Mostrar senha');
+    passwordToggle.setAttribute('aria-pressed', String(visible));
+  }
+
+  function setFieldError(field, output, message = '') {
+    if (message) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+    output.textContent = message;
+  }
+
+  function clearCreateErrors() {
+    setFieldError(createEmail, createEmailError);
+    setFieldError(createPassword, createPasswordError);
+    createError.textContent = '';
+  }
+
+  function closeCreateDialog() {
+    if (creatingUser) return;
+    createForm.reset();
+    createPassword.value = '';
+    setPasswordVisibility(false);
+    clearCreateErrors();
+    createDialog.close();
+    newUserBtn.focus();
+  }
+
+  function setCreatingUser(pending) {
+    creatingUser = pending;
+    createEmail.readOnly = pending;
+    createPassword.readOnly = pending;
+    createCancel.disabled = pending;
+    passwordToggle.disabled = pending;
+    createSubmit.disabled = pending || creationBlocked;
+    createStatus.textContent = pending ? 'Criando usuário…' : '';
+  }
+
+  function updateNewUserButton() {
+    newUserBtn.setAttribute('aria-disabled', String(creationBlocked || refreshingDashboard));
+  }
+
+  function offerDashboardRefresh(reason) {
+    refreshReason = reason;
+    refreshBtn.hidden = false;
+  }
+
+  async function refreshAdminOverview() {
+    if (refreshingDashboard) return;
+    refreshingDashboard = true;
+    const reason = refreshReason;
+    refreshBtn.setAttribute('aria-disabled', 'true');
+    updateNewUserButton();
+    usersStatus.textContent = reason === 'created'
+      ? 'Usuário criado. Atualizando o painel…'
+      : 'Atualizando o painel…';
+
+    const results = await Promise.allSettled([
+      api.fetchAdminUserList().then(renderUsers),
+      api.fetchAdminStats().then(renderStats)
+    ]);
+
+    if (results.every((result) => result.status === 'fulfilled')) {
+      usersStatus.textContent = reason === 'created'
+        ? 'Usuário criado. Painel atualizado.'
+        : 'Painel atualizado. Confira a lista antes de tentar novamente.';
+      if (document.activeElement === refreshBtn) newUserBtn.focus();
+      refreshBtn.hidden = true;
+    } else {
+      usersStatus.textContent = reason === 'created'
+        ? 'Usuário criado. Não foi possível atualizar todo o painel.'
+        : 'Não foi possível atualizar todo o painel. Confira a lista antes de tentar novamente.';
+      offerDashboardRefresh(reason);
+    }
+
+    refreshingDashboard = false;
+    refreshBtn.removeAttribute('aria-disabled');
+    updateNewUserButton();
+  }
+
+  function showCreateFailure(status, message) {
+    if ((status === 400 && emailErrors.has(message)) || status === 409) {
+      setFieldError(createEmail, createEmailError, status === 409 ? 'Já existe uma conta com esse e-mail.' : message);
+      createEmail.focus();
+    } else if (status === 400 && passwordErrors.has(message)) {
+      setFieldError(createPassword, createPasswordError, message);
+      createPassword.focus();
+    } else if (status === 400) {
+      createError.textContent = 'Confira o e-mail e a senha inicial.';
+    } else if (status === 401 || status === 403) {
+      creationBlocked = true;
+      createSubmit.disabled = true;
+      updateNewUserButton();
+      createPassword.value = '';
+      setPasswordVisibility(false);
+      createError.textContent = status === 401
+        ? 'Sua sessão expirou. Volte ao app e entre novamente.'
+        : 'Apenas administradores podem criar contas.';
+      usersStatus.textContent = createError.textContent;
+      createCancel.focus();
+    } else {
+      createError.textContent = 'Não foi possível confirmar a criação. Confira a lista antes de tentar novamente.';
+      usersStatus.textContent = createError.textContent;
+      offerDashboardRefresh('uncertain');
+    }
+  }
+
+  newUserBtn.addEventListener('click', () => {
+    if (creationBlocked || refreshingDashboard || createDialog.open) return;
+    createDialog.showModal();
+  });
+
+  createCancel.addEventListener('click', closeCreateDialog);
+  createDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeCreateDialog();
+  });
+
+  passwordToggle.addEventListener('click', () => setPasswordVisibility(createPassword.type === 'password'));
+  createEmail.addEventListener('input', () => setFieldError(createEmail, createEmailError));
+  createPassword.addEventListener('input', () => setFieldError(createPassword, createPasswordError));
+  refreshBtn.addEventListener('click', refreshAdminOverview);
+
+  createForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (creatingUser || creationBlocked || refreshingDashboard) return;
+
+    clearCreateErrors();
+    createEmail.value = createEmail.value.trim();
+    const email = createEmail.value;
+    const emailValid = email.length <= 254 && email.indexOf('@') <= 64 && emailFormat.test(email);
+    const passwordValid = Array.from(createPassword.value).length >= 8;
+    if (!emailValid) setFieldError(createEmail, createEmailError, invalidEmail);
+    if (!passwordValid) setFieldError(createPassword, createPasswordError, shortPassword);
+    if (!emailValid || !passwordValid) {
+      (emailValid ? createPassword : createEmail).focus();
+      return;
+    }
+
+    setPasswordVisibility(false);
+    setCreatingUser(true);
+    let result;
+    try {
+      result = await api.createAdminUser(email, createPassword.value);
+    } catch {
+      result = { status: null };
+    } finally {
+      setCreatingUser(false);
+    }
+
+    if (result.status === 200 && typeof result.data?.id === 'string' && result.data.id &&
+        typeof result.data.email === 'string' && result.data.email.toLowerCase() === email.toLowerCase()) {
+      closeCreateDialog();
+      refreshReason = 'created';
+      await refreshAdminOverview();
+    } else {
+      showCreateFailure(result.status, result.message);
     }
   });
 

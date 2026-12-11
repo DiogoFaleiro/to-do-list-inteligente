@@ -596,6 +596,22 @@
     return data || [];
   }
 
+  async function createAdminUser(email, password) {
+    const { data: sessionData, error: sessionError } = await App.auth.getSession();
+    if (sessionError || !sessionData?.session?.access_token) return { status: 401 };
+
+    const { data, error, response } = await supabaseClient.functions.invoke('admin-create-user', {
+      method: 'POST',
+      body: { email, password }
+    });
+
+    if (!error) return { status: response?.status ?? 200, data };
+    if (error.name !== 'FunctionsHttpError') return { status: null };
+
+    const body = await error.context.json().catch(() => null);
+    return { status: error.context.status, message: body?.error };
+  }
+
   // Métricas detalhadas de UM usuário (drill-down no painel admin) —
   // migration 0018_metricas_usuarios.sql. Retorna já agregado por semana/mês/
   // projeto (mesma definição canônica de conclusão do resto do app: done +
@@ -723,6 +739,7 @@
     fetchAdminStats,
     fetchAdminTasksByWeekday,
     fetchAdminUserList,
+    createAdminUser,
     fetchAdminUserMetrics,
     updateProfile,
     uploadAvatar,

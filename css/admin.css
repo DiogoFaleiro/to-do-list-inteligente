@@ -78,6 +78,132 @@
   color: var(--text-muted);
 }
 
+.admin-users-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.admin-users-heading h2 {
+  margin: 0;
+}
+
+.admin-users-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+}
+
+.admin-users-feedback p,
+.admin-create-status,
+.admin-field-error {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.admin-users-feedback p:not(:empty),
+.admin-users-feedback button:not([hidden]) {
+  margin-bottom: 12px;
+}
+
+.admin-create-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(380px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--card-bg);
+  box-shadow: var(--modal-shadow);
+}
+
+.admin-create-dialog::backdrop {
+  background: var(--overlay-bg);
+}
+
+.modal.admin-create-form {
+  max-width: none;
+  max-height: none;
+  box-shadow: none;
+}
+
+.admin-create-field {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-create-field small,
+.admin-create-status {
+  color: var(--text-muted);
+}
+
+.modal.admin-create-form input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.modal.admin-create-form .pw-wrap input {
+  padding-right: 40px;
+}
+
+.modal.admin-create-form input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.modal.admin-create-form input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.admin-field-error {
+  color: var(--text);
+  border-inline-start: 2px solid var(--danger);
+  padding-inline-start: 8px;
+}
+
+.admin-field-error:empty,
+.admin-create-status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+.admin-create-form .pw-toggle[aria-pressed='false'] [data-hide-password],
+.admin-create-form .pw-toggle[aria-pressed='true'] [data-show-password] {
+  display: none;
+}
+
+.admin-create-form .modal-actions {
+  flex-wrap: wrap;
+}
+
+html[data-theme='dark'] .admin-users-heading .btn-primary,
+html[data-theme='dark'] .admin-create-form .btn-primary {
+  color: var(--bg);
+}
+
+.admin-create-form button:disabled,
+.admin-users-heading button[aria-disabled='true'],
+.admin-users-feedback button[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: default;
+}
+
 .admin-table-wrap {
   overflow-x: auto;
 }
