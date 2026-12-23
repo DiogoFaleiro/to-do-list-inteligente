@@ -357,7 +357,48 @@
     };
   }
 
+  // Origens (Parceiro/Origem) cadastradas no Conexa. O número é o código de lá.
+  const CONEXA_ORIGINS = [
+    [1, 'Site/Internet'],
+    [9, 'Instagram'],
+    [8, 'Facebook'],
+    [4, 'Google Adwords'],
+    [15, 'Leads Orgânicos'],
+    [7, 'Indicação Outro Cliente'],
+    [5, 'Indicação Amigo'],
+    [12, 'Rede de Conhecidos'],
+    [16, 'Contabilidade Parceira'],
+    [17, 'Stone'],
+    [2, 'E-Mail Marketing'],
+    [11, 'Panfletagem'],
+    [13, 'Iniciativa Própria']
+  ];
+
+  // Rascunho do cadastro no Conexa a partir da tarefa. partnerId vazio quando
+  // a origem não tem correspondente certo: quem cadastra escolhe.
+  function buildConexaDraft(task) {
+    const src = task.description || '';
+    const fields = {};
+    extractLeadFields(task.title, src).forEach((f) => (fields[f.label] = f.value));
+    const links = extractTaskLinks(src);
+    const link = (kind) => (links.find((l) => l.kind === kind) || {}).copy || '';
+    const fromSite = LEAD_MARK.test(src) && !/^Lead de Contato direto/m.test(src);
+    const origin = fields.Origem || '';
+    const partnerId = fromSite ? 1 : /^indicação de cliente/i.test(origin) ? 7 : /^stone/i.test(origin) ? 17 : '';
+    return {
+      name: fields.Nome || '',
+      company: fields.Empresa || '',
+      phone: link('whatsapp') ? formatPhoneBR(link('whatsapp')) : '',
+      email: link('email'),
+      partnerId,
+      fromSite,
+      notes: src.replace(/^Conversar:.*$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000)
+    };
+  }
+
   App.utils = {
+    CONEXA_ORIGINS,
+    buildConexaDraft,
     LEAD_STEPS,
     isSalesFunnel,
     normalizePhoneBR,

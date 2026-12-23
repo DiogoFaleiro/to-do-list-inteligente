@@ -1,4 +1,4 @@
-const CACHE_NAME = 'todolist-cache-v97';
+const CACHE_NAME = 'todolist-cache-v98';
 const APP_SHELL = [
   './',
   './index.html',

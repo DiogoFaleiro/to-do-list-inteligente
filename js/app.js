@@ -211,6 +211,13 @@
   const taskOutcomeActions = document.getElementById('taskOutcomeActions');
   const outcomeNoAnswerBtn = document.getElementById('outcomeNoAnswerBtn');
   const taskDiscardForm = document.getElementById('taskDiscardForm');
+  const taskConexaForm = document.getElementById('taskConexaForm');
+  const conexaFields = Object.fromEntries(
+    ['Name', 'Company', 'Phone', 'Email', 'Document', 'Origin', 'Notes'].map((k) => [k.toLowerCase(), document.getElementById(`conexa${k}`)])
+  );
+  const conexaError = document.getElementById('conexaError');
+  const conexaConfirmBtn = document.getElementById('conexaConfirmBtn');
+  let conexaDraft = null;
   const discardReason = document.getElementById('discardReason');
   const discardDetail = document.getElementById('discardDetail');
   const taskLead = document.getElementById('taskLead');
@@ -599,7 +606,7 @@
     const outcome = store.getLeadOutcome(task.id);
     const attempts = store.getLeadAttempts(task.id);
     taskOutcomeActions.hidden = done;
-    if (done) taskDiscardForm.hidden = true;
+    if (done) taskDiscardForm.hidden = taskConexaForm.hidden = true;
     if (done) {
       taskOutcomeNote.textContent =
         outcome === 'conexa'
@@ -618,10 +625,90 @@
       ? `${attempts.count} de ${attempts.max} tentativas sem resposta.${attempts.today ? ' A de hoje já foi registrada.' : ''}`
       : 'O lead só é concluído quando está no Conexa ou foi descartado com o motivo.';
     taskOutcomeActions.querySelectorAll('button').forEach((b) => (b.disabled = outcomeBusy));
+    taskConexaForm.querySelectorAll('button').forEach((b) => (b.disabled = outcomeBusy));
+    conexaConfirmBtn.textContent = outcomeBusy && !taskConexaForm.hidden ? 'Cadastrando…' : 'Cadastrar e concluir';
     outcomeNoAnswerBtn.disabled = outcomeBusy || !attempts || attempts.today || full;
   }
 
+  function conexaKind() {
+    const checked = taskConexaForm.querySelector('[name="conexaKind"]:checked');
+    return checked ? checked.value : '';
+  }
+
+  function syncConexaKind() {
+    const client = conexaKind() === 'cliente';
+    document.getElementById('conexaOriginRow').hidden = client;
+    document.querySelector('#conexaCompanyLabel span').textContent = client ? 'Empresa ou razão social' : 'Empresa';
+    document.getElementById('conexaKindNote').textContent = !conexaKind()
+      ? 'Escolha a situação para cadastrar no lugar certo.'
+      : client
+      ? 'Entra em Clientes. Contrato e cobrança você completa no Conexa.'
+      : 'Entra em Negociações, com o status Em Negociação.';
+  }
+
+  function showConexaError(msg) {
+    conexaError.textContent = msg || '';
+    conexaError.hidden = !msg;
+    if (msg) conexaError.scrollIntoView({ block: 'center' });
+  }
+
+  function openConexaForm() {
+    const task = store.getState().tasks.find((t) => t.id === taskIdInput.value);
+    if (!task) return;
+    conexaDraft = utils.buildConexaDraft(task);
+    ['name', 'company', 'phone', 'email', 'notes'].forEach((k) => (conexaFields[k].value = conexaDraft[k]));
+    conexaFields.document.value = '';
+    conexaFields.origin.innerHTML =
+      '<option value="">Escolha a origem</option>' +
+      utils.CONEXA_ORIGINS.map(([id, name]) => `<option value="${id}">${utils.escapeHtml(name)}</option>`).join('');
+    conexaFields.origin.value = String(conexaDraft.partnerId);
+    taskConexaForm.querySelectorAll('[name="conexaKind"]').forEach((r) => (r.checked = false));
+    showConexaError('');
+    syncConexaKind();
+    taskDiscardForm.hidden = true;
+    taskConexaForm.hidden = false;
+    taskConexaForm.scrollIntoView({ block: 'center' });
+  }
+
+  function confirmConexa() {
+    const kind = conexaKind();
+    const v = Object.fromEntries(Object.entries(conexaFields).map(([k, el]) => [k, el.value.trim()]));
+    if (!kind) return showConexaError('Escolha Em negociação ou Já fechou.');
+    if (!v.name) return showConexaError('Informe o nome do contato.');
+    if (utils.normalizePhoneBR(v.phone) === null) return showConexaError('Confira o WhatsApp: use DDD e número.');
+    if (kind === 'negociacao' && !v.origin) return showConexaError('Escolha a origem no Conexa.');
+    showConexaError('');
+    const payload = {
+      kind,
+      name: v.name,
+      company: v.company,
+      phone: v.phone,
+      email: v.email,
+      document: v.document,
+      notes: v.notes,
+      partnerId: Number(v.origin) || null,
+      fromSite: conexaDraft.fromSite
+    };
+    runOutcome(async (id) => {
+      let r = await store.createLeadInConexa(id, payload);
+      if (!r.ok && r.duplicates) {
+        const list = r.duplicates.map((d) => `• ${d.name} (nº ${d.id}, ${d.active ? 'ativo' : 'inativo'}, ${d.why})`).join('\n');
+        if (!confirm(`Já existe cliente parecido no Conexa:\n\n${list}\n\nCadastrar mesmo assim?`)) return;
+        r = await store.createLeadInConexa(id, { ...payload, allowDuplicate: true });
+      }
+      if (!r.ok) {
+        if (taskIdInput.value === id) showConexaError(r.message);
+        else alert(r.message);
+        return;
+      }
+      if (!r.closed) return;
+      if (taskIdInput.value === id) closeTaskModal();
+      render.showToast(`${r.already ? 'Já estava' : 'Cadastrado'} no Conexa: ${r.label} nº ${r.id}`);
+    });
+  }
+
   function openDiscardForm(reason) {
+    taskConexaForm.hidden = true;
     taskDiscardForm.hidden = false;
     if (reason) discardReason.value = reason;
     discardReason.focus({ preventScroll: true });
@@ -942,6 +1029,7 @@
     leadForm.hidden = true;
     syncLeadMode();
     taskDiscardForm.hidden = true;
+    taskConexaForm.hidden = true;
     discardReason.value = '';
     discardDetail.value = '';
     taskFormSnapshot = taskFormState();
@@ -1262,7 +1350,17 @@
 
   taskDescriptionInput.addEventListener('input', renderModalLinks);
 
-  document.getElementById('outcomeConexaBtn').addEventListener('click', () =>
+  document.getElementById('outcomeConexaBtn').addEventListener('click', openConexaForm);
+  taskConexaForm.addEventListener('change', (e) => {
+    showConexaError('');
+    if (e.target.name === 'conexaKind') syncConexaKind();
+  });
+  // Enter aqui não pode salvar a tarefa nem disparar um cadastro sem querer.
+  taskConexaForm.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();
+  });
+  conexaConfirmBtn.addEventListener('click', confirmConexa);
+  document.getElementById('conexaManualBtn').addEventListener('click', () =>
     runOutcome(async (id) => {
       if (!(await store.registerLeadConexa(id))) return;
       closeTaskModal();

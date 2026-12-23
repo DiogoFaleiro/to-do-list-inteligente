@@ -409,9 +409,28 @@
             <span class="subtask-editor-label">Como terminou a conversa?</span>
             <p id="taskOutcomeNote" class="task-outcome-note"></p>
             <div id="taskOutcomeActions" class="task-outcome-actions">
-              <button type="button" id="outcomeConexaBtn" class="btn-secondary">Cadastrado no Conexa</button>
+              <button type="button" id="outcomeConexaBtn" class="btn-secondary">Cadastrar no Conexa</button>
               <button type="button" id="outcomeNoAnswerBtn" class="btn-secondary">Não respondeu</button>
               <button type="button" id="outcomeDiscardBtn" class="btn-secondary">Descartar</button>
+            </div>
+            <div id="taskConexaForm" class="task-discard-form" hidden>
+              <div class="conexa-kind" role="radiogroup" aria-label="Situação do lead">
+                <label><input type="radio" name="conexaKind" value="negociacao"> Em negociação</label>
+                <label><input type="radio" name="conexaKind" value="cliente"> Já fechou</label>
+              </div>
+              <p id="conexaKindNote" class="task-outcome-note"></p>
+              <div class="lead-form-grid">
+                <label>Nome do contato<input type="text" id="conexaName" maxlength="200" autocomplete="off"></label>
+                <label id="conexaCompanyLabel"><span>Empresa</span><input type="text" id="conexaCompany" maxlength="255" autocomplete="off"></label>
+                <label>WhatsApp com DDD<input type="text" id="conexaPhone" inputmode="tel" maxlength="25" autocomplete="off"></label>
+                <label>E-mail<input type="text" id="conexaEmail" inputmode="email" maxlength="200" autocomplete="off"></label>
+                <label>CNPJ ou CPF<input type="text" id="conexaDocument" maxlength="18" placeholder="Opcional" autocomplete="off"></label>
+                <label id="conexaOriginRow">Origem no Conexa<select id="conexaOrigin"></select></label>
+              </div>
+              <label>Observações<textarea id="conexaNotes" rows="4" maxlength="4000"></textarea></label>
+              <p id="conexaError" class="auth-error" role="alert" hidden></p>
+              <button type="button" id="conexaConfirmBtn" class="btn-primary">Cadastrar e concluir</button>
+              <button type="button" id="conexaManualBtn" class="description-toggle">Já cadastrei direto no Conexa</button>
             </div>
             <div id="taskDiscardForm" class="task-discard-form" hidden>
               <label>Motivo do descarte

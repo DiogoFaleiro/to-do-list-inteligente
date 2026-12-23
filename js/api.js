@@ -613,6 +613,19 @@
     return { status: error.context.status, message: body?.error };
   }
 
+  // Cadastra o lead no Conexa pela Edge Function conexa-lead (o token do
+  // Conexa fica no servidor). Devolve { ok, id, already, comment } ou
+  // { ok: false, message, duplicates }.
+  async function createConexaLead(payload) {
+    const { data, error } = await supabaseClient.functions.invoke('conexa-lead', { method: 'POST', body: payload });
+    if (!error) return { ok: true, ...data };
+    if (error.name !== 'FunctionsHttpError') {
+      return { ok: false, message: 'Sem confirmação do servidor. Confira no Conexa se o cadastro foi criado antes de tentar de novo.' };
+    }
+    const body = await error.context.json().catch(() => null);
+    return { ok: false, message: body?.error || 'Não foi possível cadastrar no Conexa.', duplicates: body?.duplicates };
+  }
+
   // Métricas detalhadas de UM usuário (drill-down no painel admin) —
   // migration 0018_metricas_usuarios.sql. Retorna já agregado por semana/mês/
   // projeto (mesma definição canônica de conclusão do resto do app: done +
@@ -741,6 +754,7 @@
     fetchAdminTasksByWeekday,
     fetchAdminUserList,
     createAdminUser,
+    createConexaLead,
     fetchAdminUserMetrics,
     updateProfile,
     uploadAvatar,

@@ -1460,6 +1460,30 @@ a.btn-danger {
   gap: 8px;
 }
 
+/* (0,2,1) vence .modal label (0,1,1) sem depender da ordem no arquivo */
+.modal .conexa-kind label {
+  flex: 1 1 140px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.modal .conexa-kind label:has(input:checked) {
+  border-color: var(--primary);
+}
+
+.conexa-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Campos de link do modal, tirados da descrição (renderModalLinks) */
 .task-links {
   display: flex;

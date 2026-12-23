@@ -2117,7 +2117,7 @@
   }
 
   async function closeLead(taskId, kind, comment) {
-    if (!(await addComment(taskId, comment))) return false;
+    if (comment && !(await addComment(taskId, comment))) return false;
     const { name, color } = LEAD_OUTCOME_TAGS[kind];
     clearLeadOutcome(taskId);
     const tag = state.tags.find((t) => t.name === name) || (await addTag({ name, color }));
@@ -2133,6 +2133,23 @@
 
   function registerLeadConexa(taskId) {
     return closeLead(taskId, 'conexa', 'Resultado: cadastrado no Conexa.');
+  }
+
+  // Cadastra pela Edge Function e só então conclui. Sem rollback otimista: o
+  // cadastro nasce fora do app, então nada muda aqui antes da confirmação. O
+  // comentário com o número é gravado pela função, para uma nova tentativa
+  // não cadastrar duas vezes.
+  async function createLeadInConexa(taskId, payload) {
+    const r = await api.createConexaLead({ ...payload, taskId });
+    if (!r.ok) return r;
+    if (r.comment) {
+      state.commentsByTask[taskId] = [...(state.commentsByTask[taskId] || []), mapCommentFromRow({ task_id: taskId, user_id: currentUserId, ...r.comment })];
+      emit();
+    }
+    const label = payload.kind === 'cliente' ? 'cliente' : 'negociação';
+    const missing = !r.comment && !r.already;
+    const closed = await closeLead(taskId, 'conexa', missing ? `Resultado: cadastrado no Conexa (${label} nº ${r.id}).` : null);
+    return { ...r, label, closed };
   }
 
   function registerLeadDiscard(taskId, reason, detail) {
@@ -2711,6 +2728,7 @@
     getLeadOutcome,
     clearLeadOutcome,
     registerLeadConexa,
+    createLeadInConexa,
     registerLeadDiscard,
     registerLeadNoAnswer,
     importTodoistProject,
