@@ -265,20 +265,25 @@
       <div class="task-modal-body">
         <div class="task-modal-area-a">
           <label class="task-title-label">Título
-            <input type="text" id="taskTitle" required maxlength="120" placeholder="O que precisa ser feito? (@ para etiquetar)">
+            <input type="text" id="taskTitle" required maxlength="240" placeholder="O que precisa ser feito? (@ para etiquetar)">
             <div id="taskTagSuggest" class="tag-suggest-menu" hidden></div>
             <div id="taskNlDateChip" class="nldate-chip" hidden></div>
           </label>
 
-          <button type="button" id="taskDescriptionToggle" class="description-toggle">☰ Descrição</button>
-          <label id="taskDescriptionLabel" hidden>Descrição
-            <textarea id="taskDescription" rows="3" maxlength="2000" placeholder="Detalhes adicionais (opcional)"></textarea>
-          </label>
+          <div id="taskLead" class="task-links" hidden>
+            <span class="subtask-editor-label">Dados do lead</span>
+            <dl id="taskLeadList" class="task-lead-list"></dl>
+          </div>
 
           <div id="taskLinks" class="task-links" hidden>
             <span class="subtask-editor-label">Links</span>
             <div id="taskLinkList" class="task-link-list"></div>
           </div>
+
+          <button type="button" id="taskDescriptionToggle" class="description-toggle">☰ Descrição</button>
+          <label id="taskDescriptionLabel" hidden>Descrição
+            <textarea id="taskDescription" rows="5" maxlength="16000" placeholder="Detalhes adicionais (opcional)"></textarea>
+          </label>
         </div>
 
         <div class="task-modal-area-b">

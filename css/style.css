@@ -1405,6 +1405,28 @@ a.btn-danger {
   gap: 8px;
 }
 
+.task-lead-list {
+  margin: 0;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px 16px;
+  background: var(--bg);
+  border-radius: var(--radius);
+}
+
+.task-lead-list dt {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.task-lead-list dd {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .task-link-list {
   display: flex;
   flex-direction: column;

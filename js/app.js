@@ -206,6 +206,8 @@
   const taskDescriptionInput = document.getElementById('taskDescription');
   const taskDescriptionToggle = document.getElementById('taskDescriptionToggle');
   const taskDescriptionLabel = document.getElementById('taskDescriptionLabel');
+  const taskLead = document.getElementById('taskLead');
+  const taskLeadList = document.getElementById('taskLeadList');
   const taskLinks = document.getElementById('taskLinks');
   const taskLinkList = document.getElementById('taskLinkList');
   const taskProjectSelect = document.getElementById('taskProject');
@@ -505,9 +507,15 @@
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINK_ICONS[name]}</svg>`;
   }
 
-  // Campos clicáveis tirados da descrição. Não há coluna própria no banco:
-  // tudo é derivado do texto, então vale para tarefas antigas e da API.
+  // Dados do lead e campos clicáveis, tirados da descrição. Não há coluna
+  // própria no banco: tudo é derivado do texto, então vale para tarefas
+  // antigas e para as criadas pela API.
   function renderModalLinks() {
+    const lead = utils.extractLeadFields(taskTitleInput.value, taskDescriptionInput.value);
+    taskLead.hidden = !lead.length;
+    taskLeadList.innerHTML = lead
+      .map((f) => `<div><dt>${escapeHtml(f.label)}</dt><dd>${escapeHtml(f.value)}</dd></div>`)
+      .join('');
     const links = utils.extractTaskLinks(taskDescriptionInput.value);
     taskLinks.hidden = !links.length;
     taskLinkList.innerHTML = links

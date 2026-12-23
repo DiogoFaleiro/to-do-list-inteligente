@@ -258,7 +258,53 @@
     return out.sort((a, b) => order[a.kind] - order[b.kind]);
   }
 
+  // Dados do lead (Funil de Vendas), lidos das linhas "Rótulo: valor" que o
+  // site, o portfólio e o Calendly gravam na descrição. Devolve [] quando a
+  // tarefa não é um lead. Um rótulo novo na origem entra em LEAD_FIELDS.
+  const LEAD_MARK = /^(Lead d[aeo] |Reunião marcada pelo Calendly)|OPORTUNIDADE COMERCIAL/m;
+  const LEAD_FIELDS = [
+    ['Nome', ['nome']],
+    ['Empresa', ['empresa', 'nome da empresa']],
+    ['Segmento', ['segmento', 'atividade', 'ramo']],
+    ['Reunião', ['quando']],
+    ['Interesse', ['solução', 'opção em avaliação', 'indicado', 'interesse']],
+    ['Sistema atual', ['sistema atual', 'sistema']],
+    ['Nota', ['nota']],
+    ['Nível', ['nível']],
+    ['Prioridade', ['prioridade']],
+    ['Prazo', ['prazo', 'contratação']],
+    ['Investimento', ['investimento']],
+    ['Origem', ['origem']]
+  ];
+
+  function extractLeadFields(title, text) {
+    const src = text || '';
+    if (!LEAD_MARK.test(src)) return [];
+    const values = {};
+    src.split('\n').forEach((line) => {
+      // "Indicado: DFmoney · Prioridade: Alta" traz dois campos na mesma linha.
+      line.split(/\s·\s(?=[A-ZÀ-Ú][^:·]{2,30}:\s)/).forEach((part) => {
+        const m = /^[•\s]*([^:]{2,30}):\s+(.+)$/.exec(part);
+        if (!m) return;
+        const key = m[1].trim().toLowerCase();
+        const value = m[2].trim();
+        if (!(key in values) && value && !/^(-|não informou|não informado)$/i.test(value)) values[key] = value;
+      });
+    });
+    // Check-up, IA e Reforma levam o nome (e a empresa) só no título:
+    // "Diagnóstico IA · Maria (Loja X) · Nível".
+    if (!values.nome) {
+      const m = /^([^()]+?)(?:\s*\((.+)\))?$/.exec(((title || '').split(' · ')[1] || '').trim());
+      if (m) {
+        values.nome = m[1];
+        if (m[2] && !values.empresa) values.empresa = m[2];
+      }
+    }
+    return LEAD_FIELDS.map(([label, keys]) => ({ label, value: values[keys.find((k) => values[k])] })).filter((f) => f.value);
+  }
+
   App.utils = {
+    extractLeadFields,
     linkifyHtml,
     extractTaskLinks,
     escapeAttr,
