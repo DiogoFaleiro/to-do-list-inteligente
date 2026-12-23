@@ -1398,6 +1398,48 @@ a.btn-danger {
   color: var(--text);
 }
 
+/* Resultado do lead (renderModalOutcome) */
+.task-outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.task-outcome:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.task-outcome-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.task-outcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.task-outcome-actions button {
+  flex: 1 1 auto;
+}
+
+.task-outcome button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.task-discard-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 /* Campos de link do modal, tirados da descrição (renderModalLinks) */
 .task-links {
   display: flex;

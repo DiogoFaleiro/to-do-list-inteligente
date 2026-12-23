@@ -373,6 +373,32 @@
             </div>
           </div>
 
+          <div id="taskOutcome" class="task-outcome" tabindex="-1" hidden>
+            <span class="subtask-editor-label">Como terminou a conversa?</span>
+            <p id="taskOutcomeNote" class="task-outcome-note"></p>
+            <div id="taskOutcomeActions" class="task-outcome-actions">
+              <button type="button" id="outcomeConexaBtn" class="btn-secondary">Cadastrado no Conexa</button>
+              <button type="button" id="outcomeNoAnswerBtn" class="btn-secondary">Não respondeu</button>
+              <button type="button" id="outcomeDiscardBtn" class="btn-secondary">Descartar</button>
+            </div>
+            <div id="taskDiscardForm" class="task-discard-form" hidden>
+              <label>Motivo do descarte
+                <select id="discardReason">
+                  <option value="">Escolha o motivo</option>
+                  <option>Não respondeu</option>
+                  <option>Preço</option>
+                  <option>Já usa outro sistema</option>
+                  <option>Sem interesse agora</option>
+                  <option>Fora do que atendemos</option>
+                  <option>Contato inválido ou teste</option>
+                  <option>Outro</option>
+                </select>
+              </label>
+              <input type="text" id="discardDetail" maxlength="300" placeholder="Detalhe (obrigatório se for Outro)" aria-label="Detalhe do motivo">
+              <button type="button" id="discardConfirmBtn" class="btn-danger">Descartar e concluir</button>
+            </div>
+          </div>
+
           <div class="subtask-editor" id="taskCommentSection">
             <span class="subtask-editor-label">Comentários</span>
             <div id="taskCommentList" class="subtask-editor-list"></div>

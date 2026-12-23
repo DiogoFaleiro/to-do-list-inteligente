@@ -303,7 +303,25 @@
     return LEAD_FIELDS.map(([label, keys]) => ({ label, value: values[keys.find((k) => values[k])] })).filter((f) => f.value);
   }
 
+  // Lead aberto do funil: veio de uma origem conhecida ou tem a etiqueta
+  // "lead" (contato direto cadastrado à mão). Subtarefa e recorrente, não.
+  function isLeadTask(task, tagNames) {
+    if (!task || task.parentTaskId || task.recurrence) return false;
+    return LEAD_MARK.test(task.description || '') || (tagNames || []).some((n) => n.toLowerCase() === 'lead');
+  }
+
+  // Próximo dia útil: pula fim de semana e feriado nacional de data fixa.
+  // Feriados móveis (Carnaval, Paixão) e locais não entram na conta.
+  const FIXED_HOLIDAYS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'];
+  function nextWeekdayISO(dateStr) {
+    let next = addDaysISO(dateStr, 1);
+    while ([0, 6].includes(parseISO(next).getDay()) || FIXED_HOLIDAYS.includes(next.slice(5))) next = addDaysISO(next, 1);
+    return next;
+  }
+
   App.utils = {
+    isLeadTask,
+    nextWeekdayISO,
     extractLeadFields,
     linkifyHtml,
     extractTaskLinks,

@@ -1854,23 +1854,26 @@
 
   function addComment(taskId, content) {
     const trimmed = content.trim();
-    if (!trimmed) return;
+    if (!trimmed) return Promise.resolve(false);
     const tempId = `tmp-${utils.uid()}`;
     if (!state.commentsByTask[taskId]) state.commentsByTask[taskId] = [];
     const optimistic = { id: tempId, taskId, userId: currentUserId, content: trimmed, createdAt: new Date().toISOString() };
     state.commentsByTask[taskId].push(optimistic);
     emit();
 
-    api.insertComment({ user_id: currentUserId, task_id: taskId, content: trimmed }).then(({ data, error }) => {
+    // Resolve true/false: registerLeadOutcome só conclui a tarefa depois que o
+    // resultado estiver gravado.
+    return api.insertComment({ user_id: currentUserId, task_id: taskId, content: trimmed }).then(({ data, error }) => {
       if (error) {
         state.commentsByTask[taskId] = state.commentsByTask[taskId].filter((c) => c.id !== tempId);
         emit();
         handleMutationError('Falha ao adicionar comentário', error);
-        return;
+        return false;
       }
       const idx = state.commentsByTask[taskId].findIndex((c) => c.id === tempId);
       if (idx !== -1) state.commentsByTask[taskId][idx] = mapCommentFromRow(data);
       emit();
+      return true;
     });
   }
 
@@ -2069,6 +2072,79 @@
     const t = state.tasks.find((t) => t.id === id);
     if (!t) return;
     setTaskStatus(id, t.status === 'done' ? 'todo' : 'done');
+  }
+
+  // ---- Resultado do lead (Funil de Vendas) ----
+  // Regra: o lead só é concluído quando está no Conexa ou foi descartado com
+  // motivo. O histórico fica nos comentários e o resultado final também vira
+  // etiqueta, para filtrar e contar. Sem coluna nova no banco.
+  const LEAD_MAX_ATTEMPTS = 3;
+  const LEAD_OUTCOME_TAGS = {
+    conexa: { name: 'no_conexa', color: '#00b894' },
+    descartado: { name: 'descartado', color: '#636e72' }
+  };
+
+  function isLead(task) {
+    return !!task && utils.isLeadTask(task, getTaskTags(task.id).map((t) => t.name));
+  }
+
+  // null enquanto os comentários não carregaram: sem eles não dá para contar.
+  function getLeadAttempts(taskId) {
+    const comments = state.commentsByTask[taskId];
+    if (!comments) return null;
+    const attempts = comments.filter((c) => /^Tentativa \d+ de \d+: não respondeu/.test(c.content));
+    const today = utils.todayISO();
+    return {
+      count: attempts.length,
+      max: LEAD_MAX_ATTEMPTS,
+      today: attempts.some((c) => utils.dateToISO(new Date(c.createdAt)) === today)
+    };
+  }
+
+  function getLeadOutcome(taskId) {
+    const names = getTaskTags(taskId).map((t) => t.name);
+    return Object.keys(LEAD_OUTCOME_TAGS).find((k) => names.includes(LEAD_OUTCOME_TAGS[k].name)) || null;
+  }
+
+  function clearLeadOutcome(taskId) {
+    const names = Object.values(LEAD_OUTCOME_TAGS).map((t) => t.name);
+    getTaskTags(taskId)
+      .filter((t) => names.includes(t.name))
+      .forEach((t) => removeTagFromTask(taskId, t.id));
+  }
+
+  async function closeLead(taskId, kind, comment) {
+    if (!(await addComment(taskId, comment))) return false;
+    const { name, color } = LEAD_OUTCOME_TAGS[kind];
+    clearLeadOutcome(taskId);
+    const tag = state.tags.find((t) => t.name === name) || (await addTag({ name, color }));
+    if (tag) addTagToTask(taskId, tag.id);
+    setTaskStatus(taskId, 'done');
+    return true;
+  }
+
+  function registerLeadConexa(taskId) {
+    return closeLead(taskId, 'conexa', 'Resultado: cadastrado no Conexa.');
+  }
+
+  function registerLeadDiscard(taskId, reason, detail) {
+    const extra = (detail || '').trim();
+    return closeLead(taskId, 'descartado', `Resultado: descartado. Motivo: ${reason}${extra ? ` (${extra})` : ''}`);
+  }
+
+  // Conta a tentativa e devolve a tarefa para o próximo dia útil. Reunião já
+  // marcada para depois disso mantém a data e a hora dela.
+  async function registerLeadNoAnswer(taskId) {
+    const t = state.tasks.find((x) => x.id === taskId);
+    const attempts = getLeadAttempts(taskId);
+    if (!t || !attempts || attempts.today || attempts.count >= attempts.max) return null;
+    const n = attempts.count + 1;
+    if (!(await addComment(taskId, `Tentativa ${n} de ${attempts.max}: não respondeu.`))) return null;
+    if (n < attempts.max) {
+      const next = utils.nextWeekdayISO(utils.todayISO());
+      if (!t.dueDate || t.dueDate < next) updateTask(taskId, { ...t, dueDate: next, dueTime: null });
+    }
+    return { count: n, max: attempts.max, dueDate: t.dueDate };
   }
 
   // Import do Todoist: sem update otimista (é uma inserção em lote de
@@ -2621,6 +2697,13 @@
     scheduleTasksBatch,
     setTaskStatus,
     toggleComplete,
+    isLead,
+    getLeadAttempts,
+    getLeadOutcome,
+    clearLeadOutcome,
+    registerLeadConexa,
+    registerLeadDiscard,
+    registerLeadNoAnswer,
     importTodoistProject,
     setView,
     setPeriod,

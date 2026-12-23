@@ -206,6 +206,13 @@
   const taskDescriptionInput = document.getElementById('taskDescription');
   const taskDescriptionToggle = document.getElementById('taskDescriptionToggle');
   const taskDescriptionLabel = document.getElementById('taskDescriptionLabel');
+  const taskOutcome = document.getElementById('taskOutcome');
+  const taskOutcomeNote = document.getElementById('taskOutcomeNote');
+  const taskOutcomeActions = document.getElementById('taskOutcomeActions');
+  const outcomeNoAnswerBtn = document.getElementById('outcomeNoAnswerBtn');
+  const taskDiscardForm = document.getElementById('taskDiscardForm');
+  const discardReason = document.getElementById('discardReason');
+  const discardDetail = document.getElementById('discardDetail');
   const taskLead = document.getElementById('taskLead');
   const taskLeadList = document.getElementById('taskLeadList');
   const taskLinks = document.getElementById('taskLinks');
@@ -507,6 +514,91 @@
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINK_ICONS[name]}</svg>`;
   }
 
+  // ---- Resultado do lead ----
+  let outcomeBusy = false;
+  let taskFormSnapshot = '';
+  function taskFormState() {
+    return JSON.stringify(
+      [taskTitleInput, taskDescriptionInput, taskProjectSelect, taskSessionSelect, taskDueDateInput, taskDueTimeInput].map((el) => el.value)
+    );
+  }
+
+  function renderModalOutcome() {
+    const task = taskIdInput.value ? store.getState().tasks.find((t) => t.id === taskIdInput.value) : null;
+    taskOutcome.hidden = !store.isLead(task);
+    if (taskOutcome.hidden) return;
+    const done = task.status === 'done';
+    const outcome = store.getLeadOutcome(task.id);
+    const attempts = store.getLeadAttempts(task.id);
+    taskOutcomeActions.hidden = done;
+    if (done) taskDiscardForm.hidden = true;
+    if (done) {
+      taskOutcomeNote.textContent =
+        outcome === 'conexa'
+          ? 'Concluído: cadastrado no Conexa.'
+          : outcome === 'descartado'
+          ? 'Concluído: descartado. O motivo está nos comentários.'
+          : 'Concluído sem resultado registrado.';
+      return;
+    }
+    const full = attempts && attempts.count >= attempts.max;
+    taskOutcomeNote.textContent = !attempts
+      ? 'Carregando o histórico…'
+      : full
+      ? `${attempts.count} tentativas sem resposta. Descarte o lead ou, se ele respondeu, cadastre no Conexa.`
+      : attempts.count
+      ? `${attempts.count} de ${attempts.max} tentativas sem resposta.${attempts.today ? ' A de hoje já foi registrada.' : ''}`
+      : 'O lead só é concluído quando está no Conexa ou foi descartado com o motivo.';
+    taskOutcomeActions.querySelectorAll('button').forEach((b) => (b.disabled = outcomeBusy));
+    outcomeNoAnswerBtn.disabled = outcomeBusy || !attempts || attempts.today || full;
+  }
+
+  function openDiscardForm(reason) {
+    taskDiscardForm.hidden = false;
+    if (reason) discardReason.value = reason;
+    discardReason.focus({ preventScroll: true });
+    taskDiscardForm.scrollIntoView({ block: 'center' });
+  }
+
+  // Trava os botões enquanto grava (clique duplo não registra duas vezes) e
+  // não deixa o resultado descartar em silêncio uma edição ainda não salva.
+  async function runOutcome(action) {
+    if (outcomeBusy) return;
+    if (taskFormState() !== taskFormSnapshot || taskNewCommentInput.value.trim()) {
+      alert('Há alterações não salvas nesta tarefa. Salve (ou envie o comentário) antes de registrar o resultado.');
+      return;
+    }
+    outcomeBusy = true;
+    renderModalOutcome();
+    try {
+      await action(taskIdInput.value);
+    } catch (err) {
+      store.handleMutationError('Falha ao registrar o resultado do lead', err);
+    } finally {
+      outcomeBusy = false;
+      renderModalOutcome();
+    }
+  }
+
+  // Checkbox da Lista e do Painel. Lead aberto não conclui direto: abre a
+  // tarefa na pergunta do resultado. Reabrir limpa o resultado anterior.
+  function toggleTaskFromCard(id, e) {
+    const task = store.getState().tasks.find((t) => t.id === id);
+    if (!store.isLead(task)) {
+      store.toggleComplete(id);
+      return;
+    }
+    if (task.status === 'done') {
+      store.clearLeadOutcome(id);
+      store.toggleComplete(id);
+      return;
+    }
+    e.preventDefault();
+    openTaskModal(task);
+    taskOutcome.scrollIntoView({ block: 'center' });
+    taskOutcome.focus({ preventScroll: true });
+  }
+
   // Dados do lead e campos clicáveis, tirados da descrição. Não há coluna
   // própria no banco: tudo é derivado do texto, então vale para tarefas
   // antigas e para as criadas pela API.
@@ -778,6 +870,11 @@
     // dispara o teclado virtual só de visualizar a tarefa, dando a
     // impressão de que já está editando o nome. O usuário foca ao clicar
     // deliberadamente em algum campo.
+    taskDiscardForm.hidden = true;
+    discardReason.value = '';
+    discardDetail.value = '';
+    taskFormSnapshot = taskFormState();
+    renderModalOutcome();
     taskModal.hidden = false;
   }
 
@@ -1093,6 +1190,56 @@
   });
 
   taskDescriptionInput.addEventListener('input', renderModalLinks);
+
+  document.getElementById('outcomeConexaBtn').addEventListener('click', () =>
+    runOutcome(async (id) => {
+      if (!(await store.registerLeadConexa(id))) return;
+      closeTaskModal();
+      render.showToast('Lead concluído: cadastrado no Conexa');
+    })
+  );
+
+  outcomeNoAnswerBtn.addEventListener('click', () =>
+    runOutcome(async (id) => {
+      const r = await store.registerLeadNoAnswer(id);
+      if (!r) return;
+      if (r.count >= r.max) {
+        openDiscardForm('Não respondeu');
+        return;
+      }
+      closeTaskModal();
+      render.showToast(`Tentativa ${r.count} de ${r.max} registrada · próxima em ${utils.formatDateBR(r.dueDate)}`);
+    })
+  );
+
+  document.getElementById('outcomeDiscardBtn').addEventListener('click', () => {
+    const attempts = store.getLeadAttempts(taskIdInput.value);
+    openDiscardForm(attempts && attempts.count >= attempts.max ? 'Não respondeu' : '');
+  });
+
+  function confirmDiscard() {
+    if (!discardReason.value) {
+      alert('Escolha o motivo do descarte.');
+      discardReason.focus();
+      return;
+    }
+    if (discardReason.value === 'Outro' && !discardDetail.value.trim()) {
+      alert('Escreva o motivo no campo Detalhe.');
+      discardDetail.focus();
+      return;
+    }
+    runOutcome(async (id) => {
+      if (!(await store.registerLeadDiscard(id, discardReason.value, discardDetail.value))) return;
+      closeTaskModal();
+      render.showToast('Lead descartado com o motivo');
+    });
+  }
+  document.getElementById('discardConfirmBtn').addEventListener('click', confirmDiscard);
+  discardDetail.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    confirmDiscard();
+  });
 
   taskLinkList.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-copy-link]');
@@ -2582,15 +2729,26 @@
 
   async function runCompleteSelection() {
     try {
-      const ids = [...store.getState().selection.ids];
-      if (ids.length === 0) {
+      const selected = [...store.getState().selection.ids];
+      if (selected.length === 0) {
         alert('Nenhuma tarefa selecionada.');
+        return;
+      }
+      // Lead aberto precisa de resultado individual: fica fora do lote.
+      const ids = selected.filter((id) => {
+        const t = store.getState().tasks.find((x) => x.id === id);
+        return !(t && t.status !== 'done' && store.isLead(t));
+      });
+      const leads = selected.length - ids.length;
+      if (ids.length === 0) {
+        alert('Leads não são concluídos em lote. Abra cada um e registre como terminou a conversa.');
         return;
       }
       if (ids.length > BATCH_CONFIRM_THRESHOLD && !confirm(`Concluir ${ids.length} tarefas de uma vez?`)) return;
       const r = await store.completeTasksBatch(ids);
       if (!r.ok) return;
       const parts = [`${r.done} concluída(s)`];
+      if (leads) parts.push(`${leads} lead(s) aguardando o resultado`);
       if (r.advanced) parts.push(`${r.advanced} avançada(s) para a próxima ocorrência`);
       if (r.skippedDone) parts.push(`${r.skippedDone} já estavam concluídas`);
       if (r.skippedNoDate) parts.push(`${r.skippedNoDate} recorrente(s) sem data ignorada(s)`);
@@ -2681,7 +2839,7 @@
     }
     const toggle = e.target.closest('[data-toggle]');
     if (toggle) {
-      store.toggleComplete(toggle.dataset.toggle);
+      toggleTaskFromCard(toggle.dataset.toggle, e);
       return;
     }
     const delBtn = e.target.closest('[data-delete-task]');
@@ -2715,7 +2873,7 @@
     }
     const toggle = e.target.closest('[data-toggle]');
     if (toggle) {
-      store.toggleComplete(toggle.dataset.toggle);
+      toggleTaskFromCard(toggle.dataset.toggle, e);
       return;
     }
     const delBtn = e.target.closest('[data-delete-task]');
@@ -3092,6 +3250,7 @@
         renderModalSubtasks();
         renderModalTags();
         renderModalComments();
+        renderModalOutcome();
       }
       if (!projectModal.hidden && projectIdInput.value) {
         renderProjectSessions();
