@@ -348,7 +348,17 @@
   }
 
   function getSubtasks(parentTaskId) {
-    return state.tasks.filter((t) => t.parentTaskId === parentTaskId);
+    // Tarefas criadas pela API (create_task_v2) gravam todas as subtarefas na
+    // mesma transação: created_at sai idêntico e só position guarda a ordem
+    // certa. As criadas à mão têm position null e ficam no fim, por criação.
+    return state.tasks
+      .filter((t) => t.parentTaskId === parentTaskId)
+      .sort((a, b) => {
+        const aPos = a.position == null ? Infinity : a.position;
+        const bPos = b.position == null ? Infinity : b.position;
+        if (aPos !== bPos) return aPos < bPos ? -1 : 1;
+        return a.createdAt - b.createdAt;
+      });
   }
 
   function getTaskTags(taskId) {

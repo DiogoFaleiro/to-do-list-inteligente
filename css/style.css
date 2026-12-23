@@ -1398,6 +1398,99 @@ a.btn-danger {
   color: var(--text);
 }
 
+/* Campos de link do modal, tirados da descrição (renderModalLinks) */
+.task-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.task-link-row {
+  display: flex;
+  gap: 6px;
+}
+
+.task-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.task-link:hover,
+.task-link:focus-visible {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.task-link svg,
+.task-link-copy svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.task-link svg {
+  color: var(--primary);
+}
+
+.task-link-whatsapp svg {
+  color: var(--success);
+}
+
+.task-link-label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.task-link-value {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-link-copy {
+  flex: none;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.task-link-copy:hover {
+  color: var(--text);
+  border-color: var(--primary);
+}
+
+.task-link-copy.copied {
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.task-description-preview a {
+  color: var(--primary);
+}
+
 .checkbox-row {
   flex-direction: row !important;
   align-items: center;

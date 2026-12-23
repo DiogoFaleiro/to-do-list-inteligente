@@ -242,7 +242,7 @@
   // expandir a tarefa — ver subtaskPanelHtml, não alterado por esta função.
   function taskDescriptionPreviewHtml(task) {
     if (!task.description) return '';
-    return `<div class="task-description-preview">${escapeHtml(task.description)}</div>`;
+    return `<div class="task-description-preview">${App.utils.linkifyHtml(task.description)}</div>`;
   }
 
   // Menu "⋯" com Editar/Data/Excluir. Substitui os antigos botões soltos de

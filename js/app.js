@@ -206,6 +206,8 @@
   const taskDescriptionInput = document.getElementById('taskDescription');
   const taskDescriptionToggle = document.getElementById('taskDescriptionToggle');
   const taskDescriptionLabel = document.getElementById('taskDescriptionLabel');
+  const taskLinks = document.getElementById('taskLinks');
+  const taskLinkList = document.getElementById('taskLinkList');
   const taskProjectSelect = document.getElementById('taskProject');
   const taskSessionSelect = document.getElementById('taskSession');
   const taskDueDateInput = document.getElementById('taskDueDate');
@@ -491,6 +493,38 @@
     return fresh.match ? fresh : null;
   }
 
+  // Ícones Lucide (ISC) usados nos campos de link do modal.
+  const LINK_ICONS = {
+    whatsapp: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+    email: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    meeting: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+    link: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>'
+  };
+  function linkIcon(name) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINK_ICONS[name]}</svg>`;
+  }
+
+  // Campos clicáveis tirados da descrição. Não há coluna própria no banco:
+  // tudo é derivado do texto, então vale para tarefas antigas e da API.
+  function renderModalLinks() {
+    const links = utils.extractTaskLinks(taskDescriptionInput.value);
+    taskLinks.hidden = !links.length;
+    taskLinkList.innerHTML = links
+      .map(
+        (l) => `
+        <div class="task-link-row">
+          <a class="task-link task-link-${l.kind}" href="${utils.escapeAttr(l.href)}" target="_blank" rel="noopener noreferrer">
+            ${linkIcon(l.kind)}
+            <span class="task-link-label">${escapeHtml(l.label)}</span>
+            <span class="task-link-value">${escapeHtml(l.value)}</span>
+          </a>
+          <button type="button" class="task-link-copy" data-copy-link="${utils.escapeAttr(l.copy)}" title="Copiar" aria-label="Copiar ${utils.escapeAttr(l.label)}">${linkIcon('copy')}</button>
+        </div>`
+      )
+      .join('');
+  }
+
   // Mostra as subtarefas da tarefa em edição (vindas do store, ao vivo) ou,
   // no modo "criar", as subtarefas ainda só digitadas (pendingNewSubtasks).
   function renderModalSubtasks() {
@@ -729,6 +763,7 @@
       populateRepeatFields(null);
       taskCommentSection.hidden = true;
     }
+    renderModalLinks();
     renderModalSubtasks();
     renderModalTags();
     // Sem foco automático de propósito: no mobile, focar o título ao abrir
@@ -1047,6 +1082,24 @@
     taskDescriptionToggle.hidden = true;
     taskDescriptionLabel.hidden = false;
     taskDescriptionInput.focus();
+  });
+
+  taskDescriptionInput.addEventListener('input', renderModalLinks);
+
+  taskLinkList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-copy-link]');
+    if (!btn) return;
+    navigator.clipboard
+      .writeText(btn.dataset.copyLink)
+      .then(() => {
+        btn.classList.add('copied');
+        btn.title = 'Copiado';
+        setTimeout(() => {
+          btn.classList.remove('copied');
+          btn.title = 'Copiar';
+        }, 1500);
+      })
+      .catch(() => alert('Não foi possível copiar. Selecione o texto na descrição.'));
   });
 
   newTaskBtn.addEventListener('click', () => openTaskModal(null));
@@ -2452,6 +2505,8 @@
     if (!store.getState().selection.active) return false;
     // No modo, nenhum controle interno do card age: só o corpo alterna a seleção.
     if (e.target.closest('.subtask-panel, .task-menu, [data-add-task-date], [data-add-task-project]')) return true;
+    // Link da descrição: no modo seleção, o clique só marca o card.
+    if (e.target.closest('a')) e.preventDefault();
     const card = e.target.closest('.task-row, .board-card');
     if (card) store.toggleTaskSelected(card.dataset.taskId);
     return true;
@@ -2671,6 +2726,8 @@
       return;
     }
     if (e.target.closest('.subtask-panel') || e.target.closest('.task-menu')) return;
+    // Link da descrição abre em outra aba, sem abrir o modal por trás.
+    if (e.target.closest('.task-description-preview a')) return;
     const card = e.target.closest('.board-card');
     if (card) {
       const task = store.getState().tasks.find((t) => t.id === card.dataset.taskId);

@@ -160,7 +160,108 @@
     };
   }
 
+  // Escape para dentro de atributo: escapeHtml não troca aspas.
+  function escapeAttr(str) {
+    return escapeHtml(str).replace(/"/g, '&quot;');
+  }
+
+  function formatPhoneBR(digits) {
+    const m = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(digits);
+    return m ? `(${m[1]}) ${m[2]}-${m[3]}` : `+${digits}`;
+  }
+
+  // Acha, na ordem do texto, links em Markdown ([texto](url)), URLs http(s) e
+  // e-mails. Devolve { start, end, text, href } de cada trecho. Só http(s) e
+  // mailto viram link: nada de javascript: ou outro protocolo.
+  function findLinks(text) {
+    const re = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gi;
+    const found = [];
+    let m;
+    while ((m = re.exec(text || ''))) {
+      let raw = m[0];
+      if (!m[2]) {
+        // Pontuação colada no fim da frase não faz parte do link.
+        raw = raw.replace(/[.,;:!?'\]]+$/, '');
+        if (raw.endsWith(')') && !raw.includes('(')) raw = raw.slice(0, -1);
+      }
+      const isEmail = !m[2] && !/^https?:/i.test(raw);
+      let href;
+      try {
+        href = isEmail ? `mailto:${raw}` : new URL(m[2] || raw).href;
+      } catch (err) {
+        continue;
+      }
+      found.push({ start: m.index, end: m.index + raw.length, text: m[1] || raw, titled: !!m[1], href, isEmail });
+    }
+    return found;
+  }
+
+  function linkifyHtml(text) {
+    let html = '';
+    let last = 0;
+    findLinks(text).forEach((l) => {
+      html += escapeHtml(text.slice(last, l.start));
+      html += `<a href="${escapeAttr(l.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.text)}</a>`;
+      last = l.end;
+    });
+    return html + escapeHtml((text || '').slice(last));
+  }
+
+  // Links da descrição prontos para virar campo no modal: { kind, label,
+  // value, href, copy }. O rótulo vem do texto antes do link na mesma linha
+  // ("Remarcar: https://..."). Número solto em "WhatsApp: 5564..." também
+  // vira conversa. Repetidos aparecem uma vez só.
+  function extractTaskLinks(text) {
+    const src = text || '';
+    const seen = new Set();
+    const out = [];
+    const add = (item, key) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(item);
+    };
+    const addPhone = (digits) =>
+      add(
+        { kind: 'whatsapp', label: 'WhatsApp', value: formatPhoneBR(digits), href: buildWhatsAppUrl(digits), copy: digits },
+        `wa:${digits}`
+      );
+
+    findLinks(src).forEach((l) => {
+      if (l.isEmail) {
+        add({ kind: 'email', label: 'E-mail', value: l.text, href: l.href, copy: l.text }, l.href.toLowerCase());
+        return;
+      }
+      const url = new URL(l.href);
+      const phone =
+        (url.hostname === 'wa.me' && /^\/\+?(\d{10,15})\/?$/.exec(url.pathname)) ||
+        (/(^|\.)whatsapp\.com$/.test(url.hostname) && /^\+?(\d{10,15})$/.exec((url.searchParams.get('phone') || '').trim()));
+      if (phone && !url.searchParams.get('text')) {
+        addPhone(phone[1]);
+        return;
+      }
+      const host = url.hostname.replace(/^www\./, '');
+      const lineStart = src.lastIndexOf('\n', l.start - 1) + 1;
+      const prefix = /([^.:;\n]{2,40}):\s*$/.exec(src.slice(lineStart, l.start));
+      const meeting = /(^|\.)(meet\.google\.com|zoom\.us)$/.test(host) || /\/(google_meet|zoom)/.test(url.pathname);
+      const label = phone ? 'WhatsApp' : meeting ? 'Entrar na reunião' : l.titled ? l.text : prefix ? prefix[1].trim() : 'Link';
+      add({ kind: phone ? 'whatsapp' : meeting ? 'meeting' : 'link', label, value: host, href: l.href, copy: l.href }, l.href);
+    });
+
+    const loose = /^\s*(?:whatsapp|telefone|celular)\s*:\s*(\+?[\d\s().-]{10,20})\s*$/gim;
+    let m;
+    while ((m = loose.exec(src))) {
+      let digits = m[1].replace(/\D/g, '');
+      if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+      if (digits.length >= 12 && digits.length <= 15) addPhone(digits);
+    }
+    const order = { whatsapp: 0, meeting: 1, email: 2, link: 3 };
+    return out.sort((a, b) => order[a.kind] - order[b.kind]);
+  }
+
   App.utils = {
+    linkifyHtml,
+    extractTaskLinks,
+    escapeAttr,
     todayISO,
     dateToISO,
     addDaysISO,
