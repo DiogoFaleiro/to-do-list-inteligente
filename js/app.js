@@ -514,6 +514,74 @@
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINK_ICONS[name]}</svg>`;
   }
 
+  // ---- Lead criado à mão (Funil de Vendas) ----
+  const leadForm = document.getElementById('leadForm');
+  const leadModeOnBtn = document.getElementById('leadModeOnBtn');
+  const taskTitleRow = document.getElementById('taskTitleRow');
+  const leadInputs = {
+    name: document.getElementById('leadName'),
+    phone: document.getElementById('leadPhone'),
+    email: document.getElementById('leadEmail'),
+    company: document.getElementById('leadCompany'),
+    segment: document.getElementById('leadSegment'),
+    interest: document.getElementById('leadInterest'),
+    origin: document.getElementById('leadOrigin'),
+    originDetail: document.getElementById('leadOriginDetail'),
+    notes: document.getElementById('leadNotes')
+  };
+  // Escolha "tarefa comum" feita pelo usuário, válida enquanto o modal está aberto.
+  let leadModeDeclined = false;
+
+  // Tarefa nova no Funil abre como lead. Em edição ou em outro projeto, o
+  // modal é o de sempre.
+  function syncLeadMode() {
+    const project = store.getState().projects.find((p) => p.id === taskProjectSelect.value);
+    const available = !taskIdInput.value && !!project && utils.isSalesFunnel(project.name);
+    const active = available && !leadModeDeclined;
+    const wasActive = !leadForm.hidden;
+    leadForm.hidden = !active;
+    leadModeOnBtn.hidden = !available || active;
+    taskTitleRow.hidden = active;
+    // Campo obrigatório escondido trava o envio do formulário em silêncio.
+    taskTitleInput.required = !active;
+    taskRepeatSelect.closest('label').hidden = active;
+    if (!taskIdInput.value) {
+      taskDescriptionToggle.hidden = active || !!taskDescriptionInput.value;
+      taskDescriptionLabel.hidden = active || !taskDescriptionInput.value;
+    }
+    if (active && !wasActive) {
+      if (!pendingNewSubtasks.length) pendingNewSubtasks = utils.LEAD_STEPS.slice();
+      if (!taskDueDateInput.value) taskDueDateInput.value = utils.todayISO();
+    } else if (!active && wasActive && pendingNewSubtasks.join('|') === utils.LEAD_STEPS.join('|')) {
+      pendingNewSubtasks = [];
+    }
+    renderModalSubtasks();
+  }
+
+  // Valida e devolve { title, description }, ou null (com aviso e foco).
+  function readLeadForm() {
+    const v = {};
+    Object.keys(leadInputs).forEach((k) => (v[k] = leadInputs[k].value.trim()));
+    const fail = (key, message) => {
+      alert(message);
+      leadInputs[key].focus();
+      return null;
+    };
+    if (!v.name) return fail('name', 'Informe o nome do lead.');
+    const phone = utils.normalizePhoneBR(v.phone);
+    if (phone === null) return fail('phone', 'Confira o WhatsApp: use DDD e número, como (64) 99999-9999.');
+    if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return fail('email', 'Confira o e-mail.');
+    if (!phone && !v.email) return fail('phone', 'Informe o WhatsApp ou o e-mail, para conseguir falar com o lead.');
+    if (!v.origin) return fail('origin', 'Escolha de onde o lead veio.');
+    if (v.origin === 'Outra' && !v.originDetail) return fail('originDetail', 'Escreva de onde o lead veio.');
+    const same =
+      phone &&
+      store.getState().tasks.find((t) => t.status !== 'done' && !t.parentTaskId && (t.description || '').includes(`wa.me/${phone}`));
+    if (same && !confirm(`Já existe um lead aberto com este WhatsApp: "${same.title}". Criar outro mesmo assim?`)) return null;
+    const origin = v.origin === 'Outra' ? v.originDetail : v.origin + (v.originDetail ? ` (${v.originDetail})` : '');
+    return utils.buildManualLead({ ...v, phone, origin });
+  }
+
   // ---- Resultado do lead ----
   let outcomeBusy = false;
   let taskFormSnapshot = '';
@@ -870,6 +938,9 @@
     // dispara o teclado virtual só de visualizar a tarefa, dando a
     // impressão de que já está editando o nome. O usuário foca ao clicar
     // deliberadamente em algum campo.
+    leadModeDeclined = false;
+    leadForm.hidden = true;
+    syncLeadMode();
     taskDiscardForm.hidden = true;
     discardReason.value = '';
     discardDetail.value = '';
@@ -2327,6 +2398,15 @@
   // (cada sessão pertence a um projeto só).
   taskProjectSelect.addEventListener('change', () => {
     render.renderTaskSessionOptions(taskProjectSelect.value || null, null);
+    syncLeadMode();
+  });
+  document.getElementById('leadModeOffBtn').addEventListener('click', () => {
+    leadModeDeclined = true;
+    syncLeadMode();
+  });
+  leadModeOnBtn.addEventListener('click', () => {
+    leadModeDeclined = false;
+    syncLeadMode();
   });
 
   // Subtarefas dentro do modal de tarefa
@@ -2463,7 +2543,11 @@
   taskForm.addEventListener('submit', (e) => {
     e.preventDefault();
 
-    const activeMatch = resolveActiveMatchForSubmit();
+    const leadMode = !leadForm.hidden;
+    const lead = leadMode ? readLeadForm() : null;
+    if (leadMode && !lead) return;
+
+    const activeMatch = leadMode ? null : resolveActiveMatchForSubmit();
     const chipStillFresh = activeMatch && !activeMatch.unsupported;
 
     if (chipStillFresh && !nlDateManualOverride) {
@@ -2487,16 +2571,18 @@
       recurrence: chipStillFresh && !nlDateTouchedFields.has('repeat') ? activeMatch.recurrence : buildRecurrenceFromForm(),
       description: taskDescriptionInput.value.trim() || null
     };
+    if (lead) Object.assign(payload, lead, { recurrence: null });
     if (!payload.title.trim()) return;
     if (taskIdInput.value) {
       store.updateTask(taskIdInput.value, payload);
-    } else if (pendingNewSubtasks.length || pendingNewTagIds.length) {
+    } else if (lead || pendingNewSubtasks.length || pendingNewTagIds.length) {
       const subtaskTitles = pendingNewSubtasks.slice();
       const tagIds = pendingNewTagIds.slice();
       store.addTask(payload).then((newTask) => {
         if (!newTask) return;
-        subtaskTitles.forEach((title) => store.addSubtask(newTask.id, title));
+        subtaskTitles.forEach((title, i) => store.addSubtask(newTask.id, title, (i + 1) * 1000));
         tagIds.forEach((tagId) => store.addTagToTask(newTask.id, tagId));
+        if (lead) store.tagAsLead(newTask.id);
       });
     } else {
       store.addTask(payload);

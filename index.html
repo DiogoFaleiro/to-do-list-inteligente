@@ -264,7 +264,39 @@
 
       <div class="task-modal-body">
         <div class="task-modal-area-a">
-          <label class="task-title-label">Título
+          <div id="leadForm" class="lead-form" hidden>
+            <div class="lead-form-head">
+              <span class="subtask-editor-label">Dados do lead</span>
+              <button type="button" id="leadModeOffBtn" class="btn-link">Criar tarefa comum</button>
+            </div>
+            <div class="lead-form-grid">
+              <label>Nome *<input type="text" id="leadName" maxlength="80" autocomplete="off"></label>
+              <label>WhatsApp com DDD<input type="text" id="leadPhone" inputmode="tel" maxlength="20" placeholder="(64) 99999-9999" autocomplete="off"></label>
+              <label>Empresa<input type="text" id="leadCompany" maxlength="80" autocomplete="off"></label>
+              <label>E-mail<input type="text" id="leadEmail" inputmode="email" maxlength="120" autocomplete="off"></label>
+              <label>Segmento<input type="text" id="leadSegment" maxlength="80" placeholder="Ex.: Mercado" autocomplete="off"></label>
+              <label>Interesse<input type="text" id="leadInterest" maxlength="120" placeholder="Ex.: Velo, DF Ponto" autocomplete="off"></label>
+              <label>Origem *
+                <select id="leadOrigin">
+                  <option value="">Escolha a origem</option>
+                  <option>Academia Sky Fitness</option>
+                  <option>MOCA</option>
+                  <option>Indicação de cliente</option>
+                  <option>Cielo</option>
+                  <option>Stone</option>
+                  <option>Taggo</option>
+                  <option>Redes sociais</option>
+                  <option>WhatsApp direto</option>
+                  <option>Outra</option>
+                </select>
+              </label>
+              <label>Detalhe da origem<input type="text" id="leadOriginDetail" maxlength="80" placeholder="Ex.: quem indicou" autocomplete="off"></label>
+            </div>
+            <label>Observações<textarea id="leadNotes" rows="3" maxlength="2000"></textarea></label>
+          </div>
+          <button type="button" id="leadModeOnBtn" class="description-toggle" hidden>+ Preencher como lead</button>
+
+          <label id="taskTitleRow" class="task-title-label">Título
             <input type="text" id="taskTitle" required maxlength="240" placeholder="O que precisa ser feito? (@ para etiquetar)">
             <div id="taskTagSuggest" class="tag-suggest-menu" hidden></div>
             <div id="taskNlDateChip" class="nldate-chip" hidden></div>

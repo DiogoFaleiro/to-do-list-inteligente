@@ -152,7 +152,7 @@
     return supabaseClient.from('sessions').insert(rows).select();
   }
 
-  function insertTask(userId, { title, projectId, sessionId, dueDate, dueTime, recurrence, description, parentTaskId }) {
+  function insertTask(userId, { title, projectId, sessionId, dueDate, dueTime, recurrence, description, parentTaskId, position }) {
     return supabaseClient
       .from('tasks')
       .insert({
@@ -170,7 +170,8 @@
         recurring: !!recurrence,
         status: 'todo',
         completed_date: null,
-        parent_task_id: parentTaskId || null
+        parent_task_id: parentTaskId || null,
+        ...(position != null ? { position } : {})
       })
       .select()
       .single();

@@ -319,7 +319,49 @@
     return next;
   }
 
+  // Lead digitado à mão no Funil de Vendas. Mesmo formato de texto que a
+  // automação grava, para extractLeadFields/extractTaskLinks lerem igual.
+  const LEAD_STEPS = ['Chamar no WhatsApp', 'Entender a necessidade', 'Agendar demonstração', 'Registrar o resultado'];
+
+  function isSalesFunnel(projectName) {
+    return /^funil de vendas\b/i.test((projectName || '').trim());
+  }
+
+  // Devolve só dígitos com 55 na frente, '' se vazio, ou null se inválido.
+  function normalizePhoneBR(text) {
+    let digits = (text || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+    return /^55[1-9]{2}\d{8,9}$/.test(digits) ? digits : null;
+  }
+
+  function buildManualLead({ name, phone, email, company, segment, interest, origin, notes }) {
+    const lines = ['Lead de Contato direto'];
+    if (phone) lines.push(`Conversar: https://wa.me/${phone}`);
+    lines.push('');
+    [
+      ['Nome', name],
+      ['WhatsApp', phone],
+      ['E-mail', email],
+      ['Empresa', company],
+      ['Segmento', segment],
+      ['Interesse', interest],
+      ['Origem', origin]
+    ].forEach(([label, value]) => {
+      if (value) lines.push(`${label}: ${value}`);
+    });
+    if (notes) lines.push('', 'Observações:', notes);
+    return {
+      title: `Contato direto · ${name}${company ? ` (${company})` : ''} · ${origin}`.slice(0, 240),
+      description: lines.join('\n')
+    };
+  }
+
   App.utils = {
+    LEAD_STEPS,
+    isSalesFunnel,
+    normalizePhoneBR,
+    buildManualLead,
     isLeadTask,
     nextWeekdayISO,
     extractLeadFields,

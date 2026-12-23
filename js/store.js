@@ -1902,7 +1902,7 @@
   // verdade do Supabase) ou null se a criação falhar — usado pelo modal
   // de criação para só criar as subtarefas depois que a tarefa mãe tiver
   // sido salva de verdade.
-  function addTask({ title, projectId, sessionId, dueDate, dueTime, recurrence, description, parentTaskId }) {
+  function addTask({ title, projectId, sessionId, dueDate, dueTime, recurrence, description, parentTaskId, position }) {
     const tempId = `tmp-${utils.uid()}`;
     const optimistic = {
       id: tempId,
@@ -1917,6 +1917,7 @@
       status: 'todo',
       completedDate: null,
       parentTaskId: parentTaskId || null,
+      position: position == null ? null : position,
       createdAt: Date.now()
     };
     state.tasks.push(optimistic);
@@ -1938,8 +1939,10 @@
   }
 
   // Subtarefa: só título + concluída, sem data/projeto/sessão/recorrência próprios.
-  function addSubtask(parentTaskId, title) {
-    return addTask({ title, projectId: null, sessionId: null, dueDate: null, recurring: false, parentTaskId });
+  // `position` só ao criar várias de uma vez: os inserts correm em paralelo e
+  // a ordem de chegada no banco não é garantida (ver getSubtasks).
+  function addSubtask(parentTaskId, title, position) {
+    return addTask({ title, projectId: null, sessionId: null, dueDate: null, recurring: false, parentTaskId, position });
   }
 
   function updateTask(id, { title, projectId, sessionId, dueDate, dueTime, recurrence, description }) {
@@ -2121,6 +2124,11 @@
     if (tag) addTagToTask(taskId, tag.id);
     setTaskStatus(taskId, 'done');
     return true;
+  }
+
+  async function tagAsLead(taskId) {
+    const tag = state.tags.find((t) => t.name.toLowerCase() === 'lead') || (await addTag({ name: 'lead', color: '#6c5ce7' }));
+    if (tag) addTagToTask(taskId, tag.id);
   }
 
   function registerLeadConexa(taskId) {
@@ -2698,6 +2706,7 @@
     setTaskStatus,
     toggleComplete,
     isLead,
+    tagAsLead,
     getLeadAttempts,
     getLeadOutcome,
     clearLeadOutcome,

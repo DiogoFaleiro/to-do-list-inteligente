@@ -1398,6 +1398,26 @@ a.btn-danger {
   color: var(--text);
 }
 
+/* Lead criado à mão no Funil de Vendas (syncLeadMode) */
+.lead-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lead-form-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.lead-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
 /* Resultado do lead (renderModalOutcome) */
 .task-outcome {
   display: flex;
